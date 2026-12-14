@@ -1,0 +1,59 @@
+# TraceSanction — Risk Scoring Weights & Governance Policies
+
+scoring:
+  max_score: 100
+  data_sensitivity_weights:
+    aadhaar_number: 45
+    pan_number: 40
+    credit_card: 45
+    aws_access_key: 50
+    github_token: 50
+    private_key: 55
+    jwt_token: 35
+    high_entropy_secret: 30
+    email_address: 15
+    indian_phone: 20
+    internal_source_code: 30
+  unsanctioned_unknown_ai_base_risk: 65
+  trains_on_data_penalty: 10
+  dpdp_cross_border_penalty: 15
+
+dpdp_compliance_rules:
+  personal_data_types:
+    - "aadhaar_number"
+    - "pan_number"
+    - "email_address"
+    - "indian_phone"
+    - "credit_card"
+  obligations:
+    unauthorized_transfer: "DPDP Act 2023 Sec. 8(5) — Failure to maintain reasonable security safeguards for personal data"
+    purpose_limitation: "DPDP Act 2023 Sec. 6 — Processing personal data on external AI without Data Principal consent"
+    cross_border: "DPDP Act 2023 Sec. 16 — Unreviewed cross-border transfer of personal data"
+
+thresholds:
+  block_min_score: 75
+  reroute_min_score: 50
+  warn_min_score: 25
+
+# Hard overrides evaluated before score thresholds
+overrides:
+  - id: "POL-001"
+    name: "Block Secrets to Any Unsanctioned or Restricted AI"
+    description: "Immediately block outbound credentials or API keys to non-sanctioned AI tools."
+    require_not_sanctioned: true
+    trigger_finding_types: ["aws_access_key", "github_token", "private_key", "jwt_token"]
+    action: "BLOCK"
+
+  - id: "POL-002"
+    name: "Block Indian Sensitive PII to Unsanctioned AI (DPDP Act 2023)"
+    description: "Block Aadhaar, PAN, or payment data leaving corporate boundaries to unsanctioned AI."
+    require_not_sanctioned: true
+    trigger_finding_types: ["aadhaar_number", "pan_number", "credit_card"]
+    action: "BLOCK"
+
+  - id: "POL-003"
+    name: "Reroute Unsanctioned AI Aggregators"
+    description: "Block policy-bypassing aggregators like OpenRouter/Poe and steer users to approved AI."
+    trigger_categories: ["aggregator"]
+    action: "REROUTE"
+    

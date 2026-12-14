@@ -1,0 +1,150 @@
+# TraceSanction — Categorized AI Service Registry
+# Categories: sanctioned_enterprise, direct_llm, aggregator, inference_host, ai_saas
+
+sanctioned_alternatives:
+  general_chat: "Azure OpenAI (Enterprise Tenant) — https://ai.corp.internal"
+  coding: "GitHub Copilot Enterprise — Approved IDE License"
+  writing_docs: "Microsoft 365 Copilot — Approved Corporate Tenant"
+
+services:
+  # --- Sanctioned Enterprise AI ---
+  - name: "Azure OpenAI Enterprise"
+    domains: ["corp-openai.openai.azure.com", "ai.corp.internal"]
+    category: "sanctioned_enterprise"
+    approval_status: "sanctioned"
+    trains_on_user_data: false
+    base_risk: 10
+    jurisdiction: "India (Central India Region)"
+    alternative_key: "general_chat"
+
+  - name: "GitHub Copilot Enterprise"
+    domains: ["copilot-proxy.githubusercontent.com", "api.githubcopilot.com"]
+    category: "sanctioned_enterprise"
+    approval_status: "sanctioned"
+    trains_on_user_data: false
+    base_risk: 15
+    jurisdiction: "US / Enterprise DPA"
+    alternative_key: "coding"
+
+  # --- Restricted (Allowed with Warning, No Sensitive Data) ---
+  - name: "ChatGPT Consumer"
+    domains: ["chatgpt.com", "chat.openai.com", "api.openai.com"]
+    category: "direct_llm"
+    approval_status: "restricted"
+    trains_on_user_data: true
+    base_risk: 45
+    jurisdiction: "US"
+    alternative_key: "general_chat"
+
+  - name: "Claude Consumer"
+    domains: ["claude.ai", "api.anthropic.com"]
+    category: "direct_llm"
+    approval_status: "restricted"
+    trains_on_user_data: false
+    base_risk: 40
+    jurisdiction: "US"
+    alternative_key: "general_chat"
+
+  - name: "Perplexity AI"
+    domains: ["perplexity.ai", "api.perplexity.ai"]
+    category: "ai_saas"
+    approval_status: "restricted"
+    trains_on_user_data: true
+    base_risk: 40
+    jurisdiction: "US"
+    alternative_key: "general_chat"
+
+  # --- Unsanctioned Direct LLMs & Foreign Jurisdiction ---
+  - name: "DeepSeek"
+    domains: ["chat.deepseek.com", "api.deepseek.com"]
+    category: "direct_llm"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 70
+    jurisdiction: "China (Cross-Border Risk)"
+    alternative_key: "general_chat"
+
+  - name: "Alibaba Qwen"
+    domains: ["chat.qwen.ai", "dashscope.aliyuncs.com"]
+    category: "direct_llm"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 65
+    jurisdiction: "China (Cross-Border Risk)"
+    alternative_key: "general_chat"
+
+  - name: "xAI Grok"
+    domains: ["grok.com", "api.x.ai"]
+    category: "direct_llm"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 60
+    jurisdiction: "US"
+    alternative_key: "general_chat"
+
+  # --- Unsanctioned Aggregators (Bypass Single-Provider Blocks) ---
+  - name: "OpenRouter"
+    domains: ["openrouter.ai", "api.openrouter.ai"]
+    category: "aggregator"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 75
+    jurisdiction: "Multi-Provider Routing"
+    alternative_key: "general_chat"
+
+  - name: "Poe by Quora"
+    domains: ["poe.com", "api.poe.com"]
+    category: "aggregator"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 65
+    jurisdiction: "Multi-Provider Routing"
+    alternative_key: "general_chat"
+
+  # --- Unsanctioned Inference Hosts ---
+  - name: "Hugging Face Inference"
+    domains: ["api-inference.huggingface.co", "router.huggingface.co"]
+    category: "inference_host"
+    approval_status: "unsanctioned"
+    trains_on_user_data: false
+    base_risk: 55
+    jurisdiction: "US / Community Models"
+    alternative_key: "coding"
+
+  - name: "Replicate"
+    domains: ["api.replicate.com", "replicate.com"]
+    category: "inference_host"
+    approval_status: "unsanctioned"
+    trains_on_user_data: false
+    base_risk: 55
+    jurisdiction: "US"
+    alternative_key: "coding"
+
+  # --- Unsanctioned AI SaaS / Document & Code Tools ---
+  - name: "QuillBot"
+    domains: ["quillbot.com", "rest.quillbot.com"]
+    category: "ai_saas"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 50
+    jurisdiction: "US"
+    alternative_key: "writing_docs"
+
+  - name: "ChatPDF"
+    domains: ["chatpdf.com", "api.chatpdf.com"]
+    category: "ai_saas"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 65
+    jurisdiction: "Unknown / Third-Party Storage"
+    alternative_key: "writing_docs"
+
+  - name: "Codeium / Windsurf Unmanaged"
+    domains: ["server.codeium.com", "api.codeium.com"]
+    category: "ai_saas"
+    approval_status: "unsanctioned"
+    trains_on_user_data: true
+    base_risk: 60
+    jurisdiction: "US"
+    alternative_key: "coding"
+    
