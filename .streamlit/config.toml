@@ -1,0 +1,15 @@
+# Dark theme so native widgets (tables, dropdown menus, tooltips, sliders)
+# match the custom CSS in dashboard.py. Without this, Streamlit renders them light.
+[theme]
+base = "dark"
+primaryColor = "#10B981"
+backgroundColor = "#0D0F12"
+secondaryBackgroundColor = "#151921"
+textColor = "#F3F4F6"
+borderColor = "#262C38"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

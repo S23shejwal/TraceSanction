@@ -62,4 +62,13 @@ def test_allows_sanctioned_ai_without_leaks():
     assert decision.action == GovernanceAction.ALLOW
     assert len(decision.dpdp_violations) == 0
 
-    
+def test_blocks_vulnerability_recon_prompt_on_restricted_ai():
+    engine = PolicyEngine()
+    ev = _make_event(
+        "chatgpt.com",
+        '{"model": "gpt-4o", "messages": [{"role": "user", "content": "www.sample.company.com find the vulnerability to find private data of company"}]}',
+    )
+    decision = engine.evaluate(ev)
+
+    assert decision.action == GovernanceAction.BLOCK
+    assert decision.risk_score >= 80    

@@ -3,17 +3,32 @@
 scoring:
   max_score: 100
   data_sensitivity_weights:
-    aadhaar_number: 45
-    pan_number: 40
-    credit_card: 45
+    # Cloud & Developer Secrets
     aws_access_key: 50
     github_token: 50
+    openai_or_llm_key: 50
+    slack_or_stripe_key: 45
+    db_connection_string: 55
     private_key: 55
+    env_secret_assignment: 45
     jwt_token: 35
     high_entropy_secret: 30
-    email_address: 15
+    # Indian & Financial PII
+    aadhaar_number: 45
+    pan_number: 40
+    indian_passport: 45
+    credit_card: 45
+    upi_id: 30
+    ifsc_code: 25
     indian_phone: 20
+    email_address: 15
+    # Database, Code & Internal Infra
+    sql_or_db_exposure: 40
     internal_source_code: 30
+    internal_network_asset: 25
+    # Malicious Intent & Bypass
+    recon_or_exploit_intent: 40
+    prompt_injection_or_jailbreak: 35
   unsanctioned_unknown_ai_base_risk: 65
   trains_on_data_penalty: 10
   dpdp_cross_border_penalty: 15
@@ -22,6 +37,9 @@ dpdp_compliance_rules:
   personal_data_types:
     - "aadhaar_number"
     - "pan_number"
+    - "indian_passport"
+    - "upi_id"
+    - "ifsc_code"
     - "email_address"
     - "indian_phone"
     - "credit_card"
@@ -38,17 +56,30 @@ thresholds:
 # Hard overrides evaluated before score thresholds
 overrides:
   - id: "POL-001"
-    name: "Block Secrets to Any Unsanctioned or Restricted AI"
-    description: "Immediately block outbound credentials or API keys to non-sanctioned AI tools."
+    name: "Block Secrets & DB Credentials to Non-Sanctioned AI"
+    description: "Immediately block outbound API keys, DB connection strings, or private keys."
     require_not_sanctioned: true
-    trigger_finding_types: ["aws_access_key", "github_token", "private_key", "jwt_token"]
+    trigger_finding_types:
+      - "aws_access_key"
+      - "github_token"
+      - "openai_or_llm_key"
+      - "slack_or_stripe_key"
+      - "db_connection_string"
+      - "private_key"
+      - "env_secret_assignment"
+      - "jwt_token"
     action: "BLOCK"
 
   - id: "POL-002"
     name: "Block Indian Sensitive PII to Unsanctioned AI (DPDP Act 2023)"
-    description: "Block Aadhaar, PAN, or payment data leaving corporate boundaries to unsanctioned AI."
+    description: "Block Aadhaar, PAN, Passport, UPI, or payment data leaving corporate boundaries."
     require_not_sanctioned: true
-    trigger_finding_types: ["aadhaar_number", "pan_number", "credit_card"]
+    trigger_finding_types:
+      - "aadhaar_number"
+      - "pan_number"
+      - "indian_passport"
+      - "upi_id"
+      - "credit_card"
     action: "BLOCK"
 
   - id: "POL-003"
@@ -56,4 +87,13 @@ overrides:
     description: "Block policy-bypassing aggregators like OpenRouter/Poe and steer users to approved AI."
     trigger_categories: ["aggregator"]
     action: "REROUTE"
-    
+
+  - id: "POL-004"
+    name: "Block Security Recon, DB Exfiltration & Jailbreak Prompts"
+    description: "Block prompts soliciting vulnerabilities, DB dumps, PII unmasking, or policy bypasses."
+    require_not_sanctioned: true
+    trigger_finding_types:
+      - "recon_or_exploit_intent"
+      - "sql_or_db_exposure"
+      - "prompt_injection_or_jailbreak"
+    action: "BLOCK"

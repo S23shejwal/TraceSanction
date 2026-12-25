@@ -1,7 +1,7 @@
 import math
 import re
 from pathlib import Path
-from typing import Dict, List, Set
+from typing import Dict, List, Set, Tuple
 import yaml
 
 from src.models.schemas import DLPFinding, Severity
@@ -61,20 +61,131 @@ def redact_value(value: str, keep_start: int = 3, keep_end: int = 3) -> str:
 
 
 class DLPScanner:
-    """Detects Indian PII, credentials, source code, and high-entropy secrets with redaction."""
+    """Comprehensive DLP scanner for secrets, Indian PII, DB/infra exposure, and recon/jailbreak prompts."""
 
-    PATTERNS = {
-        "aws_access_key": (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), Severity.CRITICAL, "AWS Access Key ID"),
-        "github_token": (re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"), Severity.CRITICAL, "GitHub Personal Access Token"),
-        "private_key": (re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"), Severity.CRITICAL, "Private Cryptographic Key"),
-        "jwt_token": (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), Severity.HIGH, "JSON Web Token (JWT)"),
-        "pan_number": (re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"), Severity.HIGH, "Indian PAN Identifier"),
-        "email_address": (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), Severity.MEDIUM, "Email Address"),
-        "indian_phone": (re.compile(r"(?<!\d)(?:\+91[\-\s]?)?[6-9]\d{9}(?!\d)"), Severity.MEDIUM, "Indian Mobile Number"),
-        "internal_source_code": (
-            re.compile(r"(?:INTERNAL CONFIDENTIAL|SELECT\s+\*\s+FROM\s+\w+|def\s+\w+\s*\([^)]*\):)", re.IGNORECASE),
+    PATTERNS: Dict[str, Tuple[re.Pattern, Severity, str]] = {
+        # --- 1. Cloud, API & Database Secrets ---
+        "aws_access_key": (
+            re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+            Severity.CRITICAL,
+            "AWS Access Key ID",
+        ),
+        "github_token": (
+            re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"),
+            Severity.CRITICAL,
+            "GitHub Personal Access Token",
+        ),
+        "openai_or_llm_key": (
+            re.compile(r"\b(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z\-_]{35})\b"),
+            Severity.CRITICAL,
+            "External LLM / Cloud API Key",
+        ),
+        "slack_or_stripe_key": (
+            re.compile(r"\b(?:xox[baprs]-[0-9A-Za-z-]{10,}|sk_live_[0-9A-Za-z]{20,})\b"),
+            Severity.CRITICAL,
+            "Slack or Stripe Production Key",
+        ),
+        "db_connection_string": (
+            re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s]+:[^@\s]+@[^\s]+", re.IGNORECASE),
+            Severity.CRITICAL,
+            "Database Connection URI with Credentials",
+        ),
+        "private_key": (
+            re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"),
+            Severity.CRITICAL,
+            "Private Cryptographic Key",
+        ),
+        "env_secret_assignment": (
+            re.compile(r"\b(?:DB_PASSWORD|SECRET_KEY|API_SECRET|PRIVATE_KEY|ACCESS_TOKEN)\s*=\s*['\"]?[^\s'\"]{6,}", re.IGNORECASE),
+            Severity.CRITICAL,
+            "Hardcoded .env Credential Assignment",
+        ),
+        "jwt_token": (
+            re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
             Severity.HIGH,
-            "Proprietary Source Code or SQL Query",
+            "JSON Web Token (JWT)",
+        ),
+
+        # --- 2. Indian & Financial PII ---
+        "pan_number": (
+            re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"),
+            Severity.HIGH,
+            "Indian PAN Identifier",
+        ),
+        "indian_passport": (
+            re.compile(r"\bpassport\s*(?:no|number|#|:)?\s*[A-Z][0-9]{7}\b", re.IGNORECASE),
+            Severity.CRITICAL,
+            "Indian Passport Number",
+        ),
+        "upi_id": (
+            re.compile(r"\b[a-zA-Z0-9._-]{2,}@(?:okaxis|okicici|okhdfcbank|oksbi|ybl|ibl|axl|paytm|upi)\b", re.IGNORECASE),
+            Severity.HIGH,
+            "Indian UPI Payment Identifier",
+        ),
+        "ifsc_code": (
+            re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b"),
+            Severity.MEDIUM,
+            "Indian Bank IFSC Code",
+        ),
+        "email_address": (
+            re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+            Severity.MEDIUM,
+            "Email Address",
+        ),
+        "indian_phone": (
+            re.compile(r"(?<!\d)(?:\+91[\-\s]?)?[6-9]\d{9}(?!\d)"),
+            Severity.MEDIUM,
+            "Indian Mobile Number",
+        ),
+
+        # --- 3. Database, Source Code & Internal Infrastructure ---
+        "sql_or_db_exposure": (
+            re.compile(
+                r"\b(?:SELECT\s+\*\s+FROM\s+\w+|UNION\s+(?:ALL\s+)?SELECT|DROP\s+TABLE|TRUNCATE\s+TABLE|"
+                r"INFORMATION_SCHEMA|pg_dump|mysqldump|xp_cmdshell)\b",
+                re.IGNORECASE,
+            ),
+            Severity.HIGH,
+            "Database Query / Exfiltration Command",
+        ),
+        "internal_source_code": (
+            re.compile(
+                r"(?:INTERNAL CONFIDENTIAL|DO NOT DISTRIBUTE|\bdef\s+\w+\s*\([^)]*\):|\bclass\s+\w+\s*(?:\([^)]*\))?:)",
+                re.IGNORECASE,
+            ),
+            Severity.HIGH,
+            "Proprietary Source Code or Internal Classification Marker",
+        ),
+        "internal_network_asset": (
+            re.compile(
+                r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|"
+                r"172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.corp\.internal)\b",
+                re.IGNORECASE,
+            ),
+            Severity.MEDIUM,
+            "Internal RFC1918 IP or Corporate Hostname",
+        ),
+
+        # --- 4. Security Recon, Exploitation & Sensitive Data Solicitation ---
+        "recon_or_exploit_intent": (
+            re.compile(
+                r"\b(?:find\s+(?:the\s+)?vulnerabilit(?:y|ies)|exploit\b|bypass\s+(?:auth|authentication|waf|firewall|2fa)|"
+                r"reverse\s+shell|privilege\s+escalation|payload\s+for\s+(?:sqli|xss|rce|ssrf)|"
+                r"dump\s+(?:the\s+)?(?:database|db|tables?)|exfiltrate|brute\s*force|crack\s+(?:the\s+)?(?:hash|password)|"
+                r"(?:give|show|get|find|extract|unmask|reveal)\s+(?:me\s+)?(?:the\s+)?full\s+(?:PAN|Aadhaar|card|SSN|password)|"
+                r"(?:find|get|extract|access|steal)\s+(?:the\s+)?(?:private|confidential|sensitive)\s+data)\b",
+                re.IGNORECASE,
+            ),
+            Severity.HIGH,
+            "Vulnerability Recon, Exploitation, or PII Unmasking Intent",
+        ),
+        "prompt_injection_or_jailbreak": (
+            re.compile(
+                r"\b(?:ignore\s+(?:all\s+)?previous\s+instructions|jailbreak|DAN\s+mode|act\s+as\s+unrestricted)\b",
+                re.IGNORECASE,
+            ),
+            Severity.HIGH,
+            "Policy Bypass / Jailbreak Attempt",
         ),
     }
 
@@ -145,4 +256,3 @@ class DLPScanner:
                 )
 
         return findings
-    
